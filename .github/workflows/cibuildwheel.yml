@@ -27,29 +27,15 @@ jobs:
     outputs:
       skip: ${{ env.skip }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-
-      - name: On explosion main, skip scheduled run if no changes in last week
-        if: github.event_name == 'schedule' && github.repository_owner == 'explosion'
-        run: |
-          LAST_COMMIT_TIME=$(git log -1 --format=%ct)
-          CURRENT_TIME=$(date +%s)
-          TIME_DIFF=$((CURRENT_TIME - LAST_COMMIT_TIME))
-          echo "Time since last commit: $TIME_DIFF seconds"
-          if [ $TIME_DIFF -gt 604800 ]; then
-            echo "No changes in the last week. Skipping build."
-            echo "skip=true" >> $GITHUB_ENV
-          else
-            echo "Changes detected in the last week. Proceeding with build."
-            echo "skip=false" >> $GITHUB_ENV
-          fi
-
       - name: Always skip scheduled runs on forks
         if: github.event_name == 'schedule' && github.repository_owner != 'explosion'
         run: echo "skip=true" >> $GITHUB_ENV
 
-      - name: Never skip non-scheduled runs
-        if: github.event_name != 'schedule'
+      # Always build on schedule in the main repo (even with no new commits) so
+      # that the nightly wheels channel, which deletes wheels after 30 days,
+      # stays populated.
+      - name: Never skip non-scheduled runs or scheduled runs on explosion
+        if: github.event_name != 'schedule' || github.repository_owner == 'explosion'
         run: echo "skip=false" >> $GITHUB_ENV
 
   build_wheels:
